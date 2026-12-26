@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Studio — редактор фото</title>
+<style>
+  :root{
+    --radius:10px;
+    --bg:#14161a; --panel:#1d2026; --panel2:#22262e; --line:#2c313a;
+    --hover:#2b303a; --hoverline:#3a4150;
+    --text:#e8eaee; --muted:#9aa1ad;
+    --accent:#ffb545; --accent2:#4cc2ff; --onaccent:#1a1205;
+    --accent-soft:rgba(255,181,69,.07);
+    --tipbg:#000; --tiptext:#fff;
+    --checker1:#191c21; --checker2:#15171b; --shadow:rgba(0,0,0,.55);
+  }
+  :root[data-theme="light"]{
+    --bg:#eef1f6; --panel:#ffffff; --panel2:#f1f4f9; --line:#dde2ea;
+    --hover:#e7ebf2; --hoverline:#c6cdd8;
+    --text:#1d2430; --muted:#67707e;
+    --accent:#e8930c; --accent2:#0a84ff; --onaccent:#241300;
+    --accent-soft:rgba(232,147,12,.1);
+    --tipbg:#1d2430; --tiptext:#fff;
+    --checker1:#e6e9f0; --checker2:#eff1f6; --shadow:rgba(30,40,60,.22);
+  }
+  :root[data-theme="ocean"]{
+    --bg:#0e1a26; --panel:#142638; --panel2:#1a3048; --line:#26455f;
+    --hover:#203a52; --hoverline:#33587a;
+    --text:#e3edf6; --muted:#8fa9c0;
+    --accent:#3cc4ff; --accent2:#6ee7c7; --onaccent:#05202c;
+    --accent-soft:rgba(60,196,255,.1);
+    --tipbg:#000; --tiptext:#fff;
+    --checker1:#101f2e; --checker2:#0d1a27; --shadow:rgba(0,0,0,.5);
+  }
+  :root[data-theme="sunset"]{
+    --bg:#1c1220; --panel:#251a2b; --panel2:#2d2134; --line:#3c2b45;
+    --hover:#382a41; --hoverline:#4d3958;
+    --text:#f6e9f2; --muted:#b49cb7;
+    --accent:#ff7d8e; --accent2:#ffb454; --onaccent:#2a0a12;
+    --accent-soft:rgba(255,125,142,.1);
+    --tipbg:#000; --tiptext:#fff;
+    --checker1:#221728; --checker2:#1c1220; --shadow:rgba(0,0,0,.55);
+  }
+  :root[data-theme="forest"]{
+    --bg:#101a14; --panel:#16241c; --panel2:#1c2d23; --line:#2a4432;
+    --hover:#24382b; --hoverline:#35553f;
+    --text:#e7f2ea; --muted:#94b3a0;
+    --accent:#5bd68d; --accent2:#ffd166; --onaccent:#082413;
+    --accent-soft:rgba(91,214,141,.1);
+    --tipbg:#000; --tiptext:#fff;
+    --checker1:#13211a; --checker2:#101a14; --shadow:rgba(0,0,0,.55);
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"PT Sans","Segoe UI",Arial,sans-serif; font-size:16px; line-height:1.45;
+    background:var(--bg); color:var(--text);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  button{font:inherit; color:inherit; background:none; border:none; cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent2); outline-offset:2px}
+
+  /* ---------- верхняя панель ---------- */
+  .topbar{
+    display:flex; align-items:center; gap:10px; padding:10px 14px;
+    background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap;
+  }
+  .logo{display:flex; align-items:center; gap:9px; font-weight:700; font-size:18px; letter-spacing:.3px}
+  .logo svg{width:26px; height:26px; color:var(--accent)}
+  .spacer{flex:1}
+  .btn{
+    display:inline-flex; align-items:center; gap:7px; padding:8px 14px;
+    border-radius:var(--radius); border:1px solid var(--line); background:var(--panel2);
+    font-weight:600; transition:background .18s, border-color .18s, transform .12s;
+  }
+  .btn:hover:not(:disabled){background:var(--hover); border-color:var(--hoverline)}
+  .btn:active:not(:disabled){transform:scale(.97)}
+  .btn:disabled{opacity:.4; cursor:default}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:#1a1205}
+  .btn.primary:hover:not(:disabled){filter:brightness(1.08)}
+  .btn svg{width:17px; height:17px}
+  .iconbtn{padding:8px 10px}
+
+  /* ---------- основная раскладка ---------- */
+  .app{flex:1; display:flex; min-height:0}
+  .tools{
+    width:64px; background:var(--panel); border-right:1px solid var(--line);
+    display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 0; flex-shrink:0;
+  }
+  .tool{
+    width:46px; height:46px; border-radius:var(--radius); display:flex; align-items:center;
+    justify-content:center; color:var(--muted); transition:background .18s,color .18s; position:relative;
+  }
+  .tool svg{width:22px; height:22px}
+  .tool:hover{background:var(--panel2); color:var(--text)}
+  .tool.active{background:var(--accent); color:var(--onaccent)}
+  .tools .sep{width:34px; height:1px; background:var(--line); margin:4px 0}
+  .tool .tip{
+    position:absolute; left:54px; top:50%; transform:translateY(-50%);
+    background:var(--tipbg); color:var(--tiptext); font-size:13px; padding:4px 9px; border-radius:6px;
+    white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .15s; z-index:30;
+  }
+  .tool:hover .tip{opacity:1}
+
+  .stage{
+    flex:1; min-width:0; display:flex; align-items:center; justify-content:center;
+    padding:20px; position:relative; overflow:hidden;
+    background:
+      linear-gradient(45deg,var(--checker1) 25%,transparent 25%,transparent 75%,var(--checker1) 75%),
+      linear-gradient(45deg,var(--checker1) 25%,var(--checker2) 25%,var(--checker2) 75%,var(--checker1) 75%);
+    background-size:28px 28px; background-position:0 0,14px 14px;
+  }
+
+  /* пустой экран */
+  .dropzone{
+    width:min(560px,92%); border:2px dashed var(--hoverline); border-radius:18px;
+    padding:44px 30px; text-align:center; transition:border-color .2s, background .2s;
+  }
+  .dropzone.over{border-color:var(--accent); background:var(--accent-soft)}
+  .dropzone h1{font-size:24px; margin:16px 0 8px}
+  .dropzone p{color:var(--muted); margin-bottom:22px}
+  .dropzone svg.hero{width:120px; height:120px}
+
+  #canvasWrap{position:relative; box-shadow:0 8px 40px var(--shadow); max-width:100%; max-height:100%}
+  #base{display:block; width:100%; height:100%; border-radius:4px}
+
+  /* рамка кадрирования */
+  #cropBox{position:absolute; border:2px solid var(--accent); box-shadow:0 0 0 9999px rgba(0,0,0,.55); touch-action:none; z-index:5}
+  #cropBox .ch{position:absolute; width:14px; height:14px; background:var(--accent); border-radius:3px; z-index:6}
+  #cropBox .ch[data-h="nw"]{left:-8px; top:-8px; cursor:nwse-resize}
+  #cropBox .ch[data-h="ne"]{right:-8px; top:-8px; cursor:nesw-resize}
+  #cropBox .ch[data-h="sw"]{left:-8px; bottom:-8px; cursor:nesw-resize}
+  #cropBox .ch[data-h="se"]{right:-8px; bottom:-8px; cursor:nwse-resize}
+  #cropBox .hint{
+    position:absolute; left:50%; top:-30px; transform:translateX(-50%);
+    background:var(--accent); color:var(--onaccent); font-size:12px; font-weight:700;
+    padding:2px 8px; border-radius:5px; white-space:nowrap;
+  }
+
+  /* ---------- правая панель ---------- */
+  .panel{
+    width:280px; background:var(--panel); border-left:1px solid var(--line);
+    overflow-y:auto; padding:14px; flex-shrink:0;
+  }
+  .panel-sec{margin-bottom:18px; padding-bottom:16px; border-bottom:1px solid var(--line)}
+  .panel-sec:last-child{border-bottom:none}
+  .panel h3{font-size:13px; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); margin-bottom:12px}
+  .sl{display:flex; align-items:center; gap:8px; margin-bottom:10px; font-size:13px}
+  .sl span{width:92px; color:var(--muted); flex-shrink:0}
+  .sl input[type=range]{flex:1; accent-color:var(--accent); min-width:0}
+  .sl output{width:42px; text-align:right; font-variant-numeric:tabular-nums; font-size:12px}
+  .chips{display:flex; flex-wrap:wrap; gap:7px}
+  .chip{
+    padding:6px 12px; border:1px solid var(--line); border-radius:20px; background:var(--panel2);
+    font-size:13px; transition:background .18s,border-color .18s;
+  }
+  .chip:hover{border-color:#4a5263}
+  .chip.active{background:var(--accent); border-color:var(--accent); color:var(--onaccent); font-weight:700}
+  .colorrow{display:flex; align-items:center; gap:10px; margin-bottom:10px}
+  .colorrow input[type=color]{width:42px; height:34px; border:1px solid var(--line); border-radius:8px; background:none; padding:2px; cursor:pointer}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .grid2 .btn{justify-content:center; font-size:14px; padding:8px 6px}
+  .panel .note{font-size:13px; color:var(--muted); margin-bottom:10px}
+  .btn-row{display:flex; gap:8px; margin-top:12px}
+  .btn-row .btn{flex:1; justify-content:center; font-size:14px; padding:9px 6px}
+  .theme-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .theme-chip{
+    display:flex; align-items:center; gap:8px; padding:8px 10px; font-size:13px;
+    border:1px solid var(--line); border-radius:var(--radius); background:var(--panel2);
+    transition:border-color .18s, box-shadow .18s;
+  }
+  .theme-chip:hover{border-color:var(--hoverline)}
+  .theme-chip.active{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); font-weight:700}
+  .theme-chip .dot{width:16px; height:16px; border-radius:50%; flex-shrink:0; box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+
+  /* тост */
+  #toast{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
+    background:#000; color:#fff; padding:10px 18px; border-radius:10px; font-size:14px;
+    opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; z-index:50;
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:820px){
+    .app{flex-direction:column}
+    .tools{width:auto; flex-direction:row; justify-content:center; order:2; border-right:none; border-top:1px solid var(--line); padding:6px}
+    .tool .tip{display:none}
+    .panel{width:auto; order:3; max-height:38vh; border-left:none; border-top:1px solid var(--line)}
+    .stage{order:1; min-height:40vh}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important; animation:none !important}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5-9 9"/></svg>
+    Pixel Studio
+  </div>
+  <button class="btn" id="btnOpen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+    Открыть фото
+  </button>
+  <input type="file" id="fileInput" accept="image/*" hidden>
+  <button class="btn iconbtn" id="btnUndo" title="Отменить (Ctrl+Z)" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+  </button>
+  <button class="btn iconbtn" id="btnRedo" title="Повторить (Ctrl+Shift+Z)" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+  </button>
+  <span class="spacer"></span>
+  <button class="btn primary" id="btnSavePng" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+    Скачать PNG
+  </button>
+  <button class="btn" id="btnSaveJpg" disabled>JPG</button>
+</header>
+
+<div class="app">
+  <aside class="tools" aria-label="Инструменты">
+    <button class="tool active" data-tool="move" title="Перемещение">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+      <span class="tip">Перемещение</span>
+    </button>
+    <button class="tool" data-tool="draw" title="Кисть">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+      <span class="tip">Кисть</span>
+    </button>
+    <button class="tool" data-tool="eraser" title="Ластик">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16a1 1 0 0 1 0-1.4L13.6 4a1 1 0 0 1 1.4 0l5 5a1 1 0 0 1 0 1.4L11 19"/><path d="M6 11l7 7"/></svg>
+      <span class="tip">Ластик</span>
+    </button>
+    <div class="sep"></div>
+    <button class="tool" data-tool="crop" title="Кадрирование">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+      <span class="tip">Кадрирование</span>
+    </button>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="dropzone" id="dropzone">
+      <svg class="hero" viewBox="0 0 120 120" fill="none">
+        <rect x="18" y="26" width="84" height="68" rx="8" stroke="#4a5263" stroke-width="3"/>
+        <circle cx="42" cy="48" r="8" fill="#4cc2ff"/>
+        <path d="M26 88l24-24 14 14 12-10 18 20" stroke="#ffb545" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M78 26l4-10h8" stroke="#4a5263" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <h1>Откройте фото, чтобы начать</h1>
+      <p>Перетащите изображение сюда или нажмите кнопку.<br>Поддерживаются JPG, PNG, WebP и GIF.</p>
+      <button class="btn primary" id="btnOpen2">Выбрать файл</button>
+    </div>
+    <div id="canvasWrap" hidden>
+      <canvas id="base"></canvas>
+      <div id="cropBox" hidden>
+        <div class="ch" data-h="nw"></div><div class="ch" data-h="ne"></div>
+        <div class="ch" data-h="sw"></div><div class="ch" data-h="se"></div>
+        <div class="hint">Тяните за углы или за область</div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="panel" id="panel">
+    <section class="panel-sec">
+      <h3>Оформление</h3>
+      <div class="theme-grid">
+        <button class="theme-chip active" data-theme="dark"><span class="dot" style="background:#14161a"></span>Тёмная</button>
+        <button class="theme-chip" data-theme="light"><span class="dot" style="background:#eef1f6"></span>Светлая</button>
+        <button class="theme-chip" data-theme="ocean"><span class="dot" style="background:#0e1a26"></span>Океан</button>
+        <button class="theme-chip" data-theme="sunset"><span class="dot" style="background:#1c1220"></span>Закат</button>
+        <button class="theme-chip" data-theme="forest"><span class="dot" style="background:#101a14"></span>Лес</button>
+      </div>
+    </section>
+
+    <section class="panel-sec">
+      <h3>Коррекция</h3>
+      <label class="sl"><span>Яркость</span><input type="range" id="sl-brightness" min="0" max="200" value="100"><output>100</output></label>
+      <label class="sl"><span>Контраст</span><input type="range" id="sl-contrast" min="0" max="200" value="100"><output>100</output></label>
+      <label class="sl"><span>Насыщенность</span><input type="range" id="sl-saturate" min="0" max="200" value="100"><output>100</output></label>
+      <label class="sl"><span>Размытие</span><input type="range" id="sl-blur" min="0" max="20" value="0"><output>0</output></label>
+      <label class="sl"><span>Сепия</span><input type="range" id="sl-sepia" min="0" max="100" value="0"><output>0</output></label>
+      <label class="sl"><span>Оттенок</span><input type="range" id="sl-hue" min="-180" max="180" value="0"><output>0</output></label>
+      <div class="btn-row">
+        <button class="btn primary" id="btnApplyFx">Применить</button>
+        <button class="btn" id="btnResetFx">Сбросить</button>
+      </div>
+    </section>
+
+    <section class="panel-sec">
+      <h3>Фильтры</h3>
+      <div class="chips" id="presetChips">
+        <button class="chip active" data-preset="original">Оригинал</button>
+        <button class="chip" data-preset="gray">Ч/Б</button>
+        <button class="chip" data-preset="sepia">Сепия</button>
+        <button class="chip" data-preset="cold">Холодный</button>
+        <button class="chip" data-preset="warm">Тёплый</button>
+        <button class="chip" data-preset="vintage">Винтаж</button>
+        <button class="chip" data-preset="drama">Драма</button>
+        <button class="chip" data-preset="invert">Инверсия</button>
+      </div>
+    </section>
+
+    <section class="panel-sec" id="sec-brush" hidden>
+      <h3>Кисть</h3>
+      <div class="colorrow">
+        <input type="color" id="brushColor" value="#ff3b30" aria-label="Цвет кисти">
+        <span id="colorName" style="font-size:13px;color:var(--muted)">Цвет кисти</span>
+      </div>
+      <label class="sl"><span id="sizeLabel">Размер</span><input type="range" id="brushSize" min="1" max="80" value="12"><output>12</output></label>
+      <p class="note">Рисуйте прямо по фото.</p>
+    </section>
+
+    <section class="panel-sec" id="sec-crop" hidden>
+      <h3>Кадр</h3>
+      <p class="note">Выделите область на фото: тяните за углы рамки или нарисуйте новую прямо на изображении.</p>
+      <div class="btn-row">
+        <button class="btn primary" id="btnCropApply">Обрезать</button>
+        <button class="btn" id="btnCropCancel">Отмена</button>
+      </div>
+    </section>
+
+    <section class="panel-sec">
+      <h3>Поворот</h3>
+      <div class="grid2">
+        <button class="btn" id="btnRotL" title="Повернуть влево">⟲ 90°</button>
+        <button class="btn" id="btnRotR" title="Повернуть вправо">⟳ 90°</button>
+      </div>
+    </section>
+
+    <section class="panel-sec">
+      <h3>Изображение</h3>
+      <div class="btn-row" style="margin-top:0">
+        <button class="btn" id="btnOriginal">Вернуть оригинал</button>
+      </div>
+      <p class="note" id="imgInfo" style="margin-top:10px"></p>
+    </section>
+  </aside>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+
+const base = $('#base'), bctx = base.getContext('2d', {willReadFrequently:true});
+const stage = $('#stage'), wrap = $('#canvasWrap'), dropzone = $('#dropzone');
+const fileInput = $('#fileInput');
+
+const FX_DEFAULT = {brightness:100, contrast:100, saturate:100, blur:0, sepia:0, grayscale:0, invert:0, hue:0};
+let fx = Object.assign({}, FX_DEFAULT);
+const SLIDERS = {brightness:'#sl-brightness', contrast:'#sl-contrast', saturate:'#sl-saturate',
+                 blur:'#sl-blur', sepia:'#sl-sepia', hue:'#sl-hue', grayscale:'#sl-grayscale', invert:'#sl-invert'};
+const PRESETS = {
+  original:{},
+  gray:{grayscale:100},
+  sepia:{sepia:85, saturate:110},
+  cold:{brightness:105, saturate:115, hue:-25},
+  warm:{brightness:104, saturate:125, hue:18},
+  vintage:{sepia:45, contrast:88, brightness:106, saturate:80},
+  drama:{contrast:145, saturate:85, brightness:96},
+  invert:{invert:100}
+};
+
+let loaded = false, originalImage = null;
+let history = [], future = [];
+let tool = 'move';
+let brushColor = '#ff3b30', brushSize = 12;
+let drawing = false, lastPt = null, strokePushed = false;
+let crop = null, dragMode = null, dragStart = null, cropStart = null, activeHandle = null;
+
+/* ---------- служебное ---------- */
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+function updateHistoryButtons(){
+  $('#btnUndo').disabled = history.length < 2;
+  $('#btnRedo').disabled = future.length === 0;
+}
+function pushHistory(){
+  history.push(base.toDataURL());
+  if(history.length > 25) history.shift();
+  future = [];
+  updateHistoryButtons();
+}
+function loadState(url){
+  const im = new Image();
+  im.onload = () => {
+    base.width = im.naturalWidth; base.height = im.naturalHeight;
+    bctx.drawImage(im, 0, 0);
+    fit(); resetCrop(); updateInfo();
+  };
+  im.src = url;
+}
+function undo(){
+  if(history.length < 2) return;
+  future.push(history.pop());
+  loadState(history[history.length-1]);
+  updateHistoryButtons();
+}
+function redo(){
+  if(!future.length) return;
+  const s = future.pop(); history.push(s);
+  loadState(s); updateHistoryButtons();
+}
+
+/* ---------- загрузка ---------- */
+function setCanvasImage(img){
+  loaded = true; originalImage = img;
+  base.width = img.naturalWidth; base.height = img.naturalHeight;
+  bctx.drawImage(img, 0, 0);
+  history = [base.toDataURL()]; future = [];
+  dropzone.hidden = true; wrap.hidden = false;
+  $('#btnSavePng').disabled = false; $('#btnSaveJpg').disabled = false;
+  resetFx(); setTool('move'); fit(); updateHistoryButtons(); updateInfo();
+  toast('Фото загружено');
+}
+function updateInfo(){
+  if(!loaded){ $('#imgInfo').textContent = ''; return; }
+  $('#imgInfo').textContent = base.width + ' × ' + base.height + ' px';
+}
+function openFile(file){
+  if(!file || !file.type.startsWith('image/')){ toast('Это не изображение'); return; }
+  const url = URL.createObjectURL(file);
+  const im = new Image();
+  im.onload = () => { URL.revokeObjectURL(url); setCanvasImage(im); };
+  im.onerror = () => URL.revokeObjectURL(url);
+  im.src = url;
+}
+
+/* ---------- масштабирование под экран ---------- */
+function fit(){
+  if(!loaded) return;
+  const r = stage.getBoundingClientRect();
+  const availW = Math.max(r.width - 40, 60), availH = Math.max(r.height - 40, 60);
+  const scale = Math.min(availW / base.width, availH / base.height, 1);
+  wrap.style.width = Math.round(base.width * scale) + 'px';
+  wrap.style.height = Math.round(base.height * scale) + 'px';
+}
+window.addEventListener('resize', fit);
+
+/* ---------- фильтры ---------- */
+function filterString(){
+  const p = ['brightness(' + fx.brightness + '%)', 'contrast(' + fx.contrast + '%)', 'saturate(' + fx.saturate + '%)'];
+  if(fx.blur > 0) p.push('blur(' + fx.blur + 'px)');
+  if(fx.sepia > 0) p.push('sepia(' + fx.sepia + '%)');
+  if(fx.grayscale > 0) p.push('grayscale(' + fx.grayscale + '%)');
+  if(fx.invert > 0) p.push('invert(' + fx.invert + '%)');
+  if(fx.hue !== 0) p.push('hue-rotate(' + fx.hue + 'deg)');
+  return p.join(' ');
+}
+function previewFx(){ base.style.filter = loaded ? filterString() : 'none'; }
+function syncSliders(){
+  for(const k in SLIDERS){
+    const el = $(SLIDERS[k]);
+    if(!el) continue;
+    el.value = fx[k];
+    const out = el.closest('.sl').querySelector('output');
+    if(out) out.textContent = fx[k];
+  }
+}
+function markPreset(name){
+  $$('#presetChips .chip').forEach(c => c.classList.toggle('active', c.dataset.preset === name));
+}
+function resetFx(){
+  fx = Object.assign({}, FX_DEFAULT);
+  syncSliders(); previewFx(); markPreset('original');
+}
+function bakeFx(){
+  if(!loaded) return;
+  const str = filterString();
+  const nc = document.createElement('canvas');
+  nc.width = base.width; nc.height = base.height;
+  const nx = nc.getContext('2d');
+  nx.filter = str; nx.drawImage(base, 0, 0);
+  pushHistory();
+  base.width = nc.width; base.height = nc.height;
+  bctx.drawImage(nc, 0, 0);
+  base.style.filter = 'none';
+  resetFx();
+  toast('Эффекты применены');
+}
+
+$$('.sl input[type=range]').forEach(inp => {
+  inp.addEventListener('input', () => {
+    const key = inp.id.replace('sl-', '');
+    if(key in fx){
+      fx[key] = Number(inp.value);
+      const out = inp.closest('.sl').querySelector('output');
+      if(out) out.textContent = inp.value;
+      previewFx();
+    }
+  });
+});
+$('#presetChips').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if(!chip) return;
+  fx = Object.assign({}, FX_DEFAULT, PRESETS[chip.dataset.preset]);
+  syncSliders(); previewFx(); markPreset(chip.dataset.preset);
+});
+$('#btnApplyFx').addEventListener('click', bakeFx);
+$('#btnResetFx').addEventListener('click', resetFx);
+
+/* ---------- сохранение ---------- */
+function download(canvas, name, type, quality){
+  canvas.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }, type, quality);
+}
+$('#btnSavePng').addEventListener('click', () => {
+  if(!loaded) return;
+  const nc = document.createElement('canvas');
+  nc.width = base.width; nc.height = base.height;
+  const nx = nc.getContext('2d');
+  nx.filter = filterString();
+  nx.drawImage(base, 0, 0);
+  nx.filter = 'none';
+  download(nc, 'photo.png', 'image/png');
+});
+$('#btnSaveJpg').addEventListener('click', () => {
+  if(!loaded) return;
+  const nc = document.createElement('canvas');
+  nc.width = base.width; nc.height = base.height;
+  const nx = nc.getContext('2d');
+  nx.fillStyle = '#ffffff'; nx.fillRect(0, 0, nc.width, nc.height);
+  nx.filter = filterString();
+  nx.drawImage(base, 0, 0);
+  nx.filter = 'none';
+  download(nc, 'photo.jpg', 'image/jpeg', 0.92);
+});
+
+/* ---------- инструменты ---------- */
+function setTool(t){
+  tool = t;
+  $$('.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+  $('#sec-brush').hidden = !(t === 'draw' || t === 'eraser');
+  $('#sec-crop').hidden = t !== 'crop';
+  if(t !== 'crop') resetCrop();
+  else if(loaded) startCrop();
+  wrap.style.cursor = {move:'default', draw:'crosshair', eraser:'crosshair', crop:'crosshair'}[t] || 'default';
+}
+$$('.tool').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+$('#brushColor').addEventListener('input', e => { brushColor = e.target.value; });
+$('#brushSize').addEventListener('input', e => { brushSize = Number(e.target.value); e.target.closest('.sl').querySelector('output').textContent = e.target.value; });
+
+/* координаты в натуральных пикселях холста */
+function pt(e){
+  const r = base.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(base.width, (e.clientX - r.left) * base.width / r.width)),
+    y: Math.max(0, Math.min(base.height, (e.clientY - r.top) * base.height / r.height))
+  };
+}
+function strokeTo(a, b){
+  bctx.save();
+  if(tool === 'eraser'){
+    bctx.globalCompositeOperation = 'destination-out';
+    bctx.strokeStyle = 'rgba(0,0,0,1)';
+  } else {
+    bctx.strokeStyle = brushColor;
+  }
+  bctx.lineWidth = brushSize;
+  bctx.lineCap = 'round'; bctx.lineJoin = 'round';
+  bctx.beginPath(); bctx.moveTo(a.x, a.y); bctx.lineTo(b.x, b.y); bctx.stroke();
+  bctx.restore();
+}
+/* ---------- кадрирование ---------- */
+function startCrop(){
+  crop = {x:0, y:0, w:wrap.clientWidth, h:wrap.clientHeight};
+  drawCrop();
+}
+function resetCrop(){ crop = null; $('#cropBox').hidden = true; }
+function drawCrop(){
+  const box = $('#cropBox');
+  if(!crop){ box.hidden = true; return; }
+  box.hidden = false;
+  box.style.left = crop.x + 'px';
+  box.style.top = crop.y + 'px';
+  box.style.width = Math.max(crop.w, 10) + 'px';
+  box.style.height = Math.max(crop.h, 10) + 'px';
+}
+$('#btnCropApply').addEventListener('click', () => {
+  if(!crop || !loaded) return;
+  const k = base.width / wrap.clientWidth;
+  const nx = Math.round(crop.x * k), ny = Math.round(crop.y * k);
+  const nw = Math.max(1, Math.round(crop.w * k)), nh = Math.max(1, Math.round(crop.h * k));
+  pushHistory();
+  const nc = document.createElement('canvas');
+  nc.width = nw; nc.height = nh;
+  nc.getContext('2d').drawImage(base, nx, ny, nw, nh, 0, 0, nw, nh);
+  base.width = nw; base.height = nh;
+  bctx.drawImage(nc, 0, 0);
+  resetCrop(); setTool('move'); fit(); updateInfo();
+  toast('Кадр применён');
+});
+$('#btnCropCancel').addEventListener('click', () => setTool('move'));
+
+/* ---------- события мыши/касаний на холсте ---------- */
+wrap.addEventListener('pointerdown', e => {
+  if(!loaded) return;
+  if(tool === 'crop'){
+    const handle = e.target.closest('.ch');
+    if(handle){
+      dragMode = 'resize'; activeHandle = handle.dataset.h;
+      dragStart = pt(e); cropStart = Object.assign({}, crop);
+    } else if(e.target.closest('#cropBox')){
+      dragMode = 'move';
+      dragStart = pt(e); cropStart = Object.assign({}, crop);
+    } else {
+      dragMode = 'new';
+      dragStart = pt(e);
+      crop = {x:dragStart.x, y:dragStart.y, w:1, h:1};
+      drawCrop();
+    }
+    e.preventDefault();
+    return;
+  }
+  if(tool === 'draw' || tool === 'eraser'){
+    drawing = true; strokePushed = false; lastPt = pt(e);
+    wrap.setPointerCapture(e.pointerId);
+    return;
+  }
+});
+wrap.addEventListener('pointermove', e => {
+  if(!loaded) return;
+  if(tool === 'crop' && dragMode && dragStart){
+    const p = pt(e);
+    if(dragMode === 'new'){
+      const x2 = Math.max(0, Math.min(base.width, p.x));
+      const y2 = Math.max(0, Math.min(base.height, p.y));
+      crop = {x:Math.min(dragStart.x, x2), y:Math.min(dragStart.y, y2),
+              w:Math.abs(x2 - dragStart.x), h:Math.abs(y2 - dragStart.y)};
+    } else if(dragMode === 'move'){
+      const dx = (p.x - dragStart.x) * base.width / wrap.clientWidth;
+      const dy = (p.y - dragStart.y) * base.width / wrap.clientWidth;
+      crop.x = Math.max(0, Math.min(wrap.clientWidth - crop.w, cropStart.x + dx));
+      crop.y = Math.max(0, Math.min(wrap.clientHeight - crop.h, cropStart.y + dy));
+    } else if(dragMode === 'resize'){
+      const k = base.width / wrap.clientWidth;
+      let x1 = cropStart.x, y1 = cropStart.y, x2 = cropStart.x + cropStart.w, y2 = cropStart.y + cropStart.h;
+      const px = p.x * k / k; /* в экранных px */
+      if(activeHandle.includes('w')) x1 = p.x;
+      if(activeHandle.includes('e')) x2 = p.x;
+      if(activeHandle.includes('n')) y1 = p.y;
+      if(activeHandle.includes('s')) y2 = p.y;
+      x1 = Math.max(0, Math.min(wrap.clientWidth, x1));
+      x2 = Math.max(0, Math.min(wrap.clientWidth, x2));
+      y1 = Math.max(0, Math.min(wrap.clientHeight, y1));
+      y2 = Math.max(0, Math.min(wrap.clientHeight, y2));
+      crop = {x:Math.min(x1, x2), y:Math.min(y1, y2), w:Math.abs(x2 - x1), h:Math.abs(y2 - y1)};
+    }
+    drawCrop();
+    return;
+  }
+  if(drawing){
+    const p = pt(e);
+    if(!strokePushed){ pushHistory(); strokePushed = true; }
+    strokeTo(lastPt, p);
+    lastPt = p;
+  }
+});
+window.addEventListener('pointerup', () => { drawing = false; dragMode = null; });
+
+/* ---------- поворот и отражение ---------- */
+function transformCanvas(fn){
+  if(!loaded) return;
+  const nc = document.createElement('canvas');
+  if(fn === 'rotl' || fn === 'rotr'){ nc.width = base.height; nc.height = base.width; }
+  else { nc.width = base.width; nc.height = base.height; }
+  const nx = nc.getContext('2d');
+  if(fn === 'rotl'){ nx.translate(0, nc.width); nx.rotate(-Math.PI / 2); }
+  else { nx.translate(nc.height, 0); nx.rotate(Math.PI / 2); }
+  nx.drawImage(base, 0, 0);
+  pushHistory();
+  base.width = nc.width; base.height = nc.height;
+  bctx.drawImage(nc, 0, 0);
+  resetCrop(); fit(); updateInfo();
+}
+$('#btnRotL').addEventListener('click', () => transformCanvas('rotl'));
+$('#btnRotR').addEventListener('click', () => transformCanvas('rotr'));
+
+/* ---------- оригинал ---------- */
+$('#btnOriginal').addEventListener('click', () => {
+  if(!loaded || !originalImage) return;
+  pushHistory();
+  base.width = originalImage.naturalWidth; base.height = originalImage.naturalHeight;
+  bctx.drawImage(originalImage, 0, 0);
+  base.style.filter = 'none';
+  resetFx(); fit(); updateInfo();
+  toast('Возвращён оригинал');
+});
+
+/* ---------- открытие и drag&drop ---------- */
+$('#btnOpen').addEventListener('click', () => fileInput.click());
+$('#btnOpen2').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { openFile(e.target.files[0]); fileInput.value = ''; });
+['dragenter', 'dragover'].forEach(ev => stage.addEventListener(ev, e => {
+  e.preventDefault(); dropzone.classList.add('over');
+}));
+['dragleave', 'drop'].forEach(ev => stage.addEventListener(ev, e => {
+  e.preventDefault(); dropzone.classList.remove('over');
+}));
+stage.addEventListener('drop', e => {
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if(f) openFile(f);
+});
+
+/* ---------- темы оформления ---------- */
+const THEME_NAMES = ['dark', 'light', 'ocean', 'sunset', 'forest'];
+function setTheme(name){
+  if(!THEME_NAMES.includes(name)) name = 'dark';
+  document.documentElement.dataset.theme = name;
+  $$('.theme-chip').forEach(c => c.classList.toggle('active', c.dataset.theme === name));
+  try{ localStorage.setItem('ps-theme', name); }catch(err){}
+}
+(function(){
+  let saved = null;
+  try{ saved = localStorage.getItem('ps-theme'); }catch(err){}
+  setTheme(THEME_NAMES.includes(saved) ? saved : 'dark');
+})();
+$$('.theme-chip').forEach(c => c.addEventListener('click', () => setTheme(c.dataset.theme)));
+
+/* ---------- горячие клавиши ---------- */
+document.addEventListener('keydown', e => {
+  if((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z'){ e.preventDefault(); undo(); }
+  else if((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z'){ e.preventDefault(); redo(); }
+});
+
+$('#btnUndo').addEventListener('click', undo);
+$('#btnRedo').addEventListener('click', redo);
+
+/* тестовый доступ для автоматической проверки */
+window.__editor = {
+  load: setCanvasImage,
+  state: () => ({loaded, tool, hist: history.length, fut: future.length,
+                 w: base.width, h: base.height, filter: base.style.filter})
+};
+</script>
+</body>
+</html>
